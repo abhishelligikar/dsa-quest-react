@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Difficulty } from '../types'
 import type { NeetCodeProblem, NeetCodeLanguage } from '../data/neetcode'
 import { neetcodeXpFor, useProgress } from '../lib/progress'
+import { runStriverTests } from '../lib/runCode'
 import { celebrate } from '../lib/confetti'
+import type { RunResult } from '../lib/runCode'
 
 const DIFFICULTY_STYLES: Record<Difficulty, string> = {
   Easy: 'border-mint-200 bg-mint-50 text-mint-700',
@@ -26,6 +28,17 @@ interface NeetCodeProblemCardProps {
   onToggleSolved: () => void
 }
 
+function formatValue(value: unknown): string {
+  if (typeof value === 'string') return `"${value}"`
+  if (value === undefined) return 'undefined'
+  try {
+    const text = JSON.stringify(value)
+    return text.length > 160 ? `${text.slice(0, 157)}…` : text
+  } catch {
+    return String(value)
+  }
+}
+
 export default function NeetCodeProblemCard({
   problem,
   category,
@@ -37,6 +50,9 @@ export default function NeetCodeProblemCard({
   const [copied, setCopied] = useState<string | null>(null)
   const [hintLevel, setHintLevel] = useState(0)
   const [language, setLanguage] = useState<NeetCodeLanguage>('javascript')
+  const [running, setRunning] = useState(false)
+  const [result, setResult] = useState<RunResult | null>(null)
+  const [userCode, setUserCode] = useState<string>('')
 
   const xp = neetcodeXpFor(problem.difficulty)
   const multiplier = streakXpMultiplier()
@@ -49,6 +65,23 @@ export default function NeetCodeProblemCard({
   const solutions = problem.solutions ?? []
   const currentSolution = solutions.find((s) => s.language === language)
   const runnable = language === 'javascript'
+
+  const tests = (problem.examples ?? []).map((ex, i) => ({
+    label: `Example ${i + 1}`,
+    run: `return ${ex.input}`,
+    expected: ex.output,
+  }))
+
+  const allPassed =
+    !!result?.ok && result.results.length > 0 && result.results.every((test) => test.pass)
+  const passedCount = result?.results.filter((test) => test.pass).length ?? 0
+
+  // Initialize user code with the JavaScript solution
+  useEffect(() => {
+    if (language === 'javascript' && !userCode) {
+      setUserCode(currentSolution?.code ?? problem.code ?? '// No solution provided')
+    }
+  }, [language, currentSolution, problem.code, userCode])
 
   const copy = async () => {
     let ok = false
@@ -71,6 +104,24 @@ export default function NeetCodeProblemCard({
     }
     setCopied(language)
     if (ok) window.setTimeout(() => setCopied(null), 1600)
+  }
+
+  const handleRun = async () => {
+    if (running || tests.length === 0) return
+    setRunning(true)
+    setResult(null)
+
+    const codeToRun = language === 'javascript' ? userCode : currentSolution?.code ?? ''
+    const outcome = await runStriverTests(codeToRun, tests)
+    setResult(outcome)
+    setRunning(false)
+
+    const success =
+      outcome.ok && outcome.results.length > 0 && outcome.results.every((test) => test.pass)
+    if (success && !solved) {
+      onToggleSolved()
+      celebrate(90, 0.35)
+    }
   }
 
   const revealHint = () => {
@@ -244,8 +295,9 @@ export default function NeetCodeProblemCard({
 
               <div className="px-4 py-3">
                 <textarea
-                  value={currentSolution?.code ?? problem.code ?? '// No solution provided'}
-                  readOnly
+                  value={language === 'javascript' ? userCode : currentSolution?.code ?? problem.code ?? ''}
+                  onChange={language === 'javascript' ? (e) => setUserCode(e.target.value) : undefined}
+                  readOnly={language !== 'javascript'}
                   spellCheck={false}
                   aria-label={`Solution for ${problem.title} in ${LANGUAGE_STYLES[language].label}`}
                   className={`block min-h-56 w-full resize-y bg-transparent px-0 font-mono text-[12px] leading-relaxed outline-none sm:text-[13px] ${runnable ? 'text-[#ede7ff] caret-sun-300' : 'text-white/70 select-text'}`}
@@ -269,11 +321,91 @@ export default function NeetCodeProblemCard({
                 </button>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-ink-soft">
-                  Test runner coming soon — practise on LeetCode or takeUforward
-                </span>
-              </div>
+              {runnable && (
+                <>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-mint btn-sm"
+                      onClick={() => void handleRun()}
+                      disabled={running || tests.length === 0}
+                    >
+                      {running ? '⏳ Running tests…' : '▶ Run tests'}
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUserCode(currentSolution?.code ?? problem.code ?? '')}>
+                      ↺ Reset code
+                    </button>
+                    {tests.length === 0 && (
+                      <span className="text-xs font-bold text-ink-soft">Tests coming soon</span>
+                    )}
+                    <span className="ml-auto text-[11px] font-semibold text-ink-soft">
+                      Edit the solution, then run it · Ctrl/⌘ + Enter
+                    </span>
+                  </div>
+
+                  {result?.error && (
+                    <div className="mt-3 rounded-2xl border-2 border-coral-200 bg-coral-50 p-3 text-sm font-bold text-coral-600">
+                      {result.error}
+                    </div>
+                  )}
+
+                  {result && result.results.length > 0 && (
+                    <div className="mt-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-ink-soft">
+                          Test results
+                        </p>
+                        <span
+                          className={`pill ${allPassed ? 'bg-mint-100 text-mint-700' : 'bg-white text-ink-soft'}`}
+                        >
+                          {passedCount} / {result.results.length} passing
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5">
+                        {result.results.map((test, index) => (
+                          <li
+                            key={`${test.label}-${index}`}
+                            className={`rounded-xl border-2 p-2.5 text-sm ${test.pass ? 'border-mint-200 bg-mint-50' : 'border-coral-200 bg-coral-50'}`}
+                          >
+                            <div className="flex flex-wrap items-center gap-2 font-bold">
+                              <span aria-hidden>{test.pass ? '✅' : '❌'}</span>
+                              <span className="font-mono text-xs">{test.label}</span>
+                              <span
+                                className={`ml-auto text-[10px] font-black uppercase tracking-wider ${test.pass ? 'text-mint-700' : 'text-coral-600'}`}
+                              >
+                                {test.pass ? 'passed' : 'failed'}
+                              </span>
+                            </div>
+                            {!test.pass && (
+                              <div className="mt-1 space-y-0.5 font-mono text-[11px] font-semibold text-ink/70">
+                                {test.error ? (
+                                  <p className="break-all text-coral-600">error: {test.error}</p>
+                                ) : (
+                                  <>
+                                    <p className="break-all">
+                                      expected: {formatValue(test.expected)}
+                                    </p>
+                                    <p className="break-all">got: {formatValue(test.actual)}</p>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+
+                      {allPassed && (
+                        <div className="animate-pop mt-3 rounded-2xl border-2 border-mint-300 bg-mint-100 p-3 text-sm font-bold text-mint-700">
+                          🎉 All {result.results.length} tests passed!{' '}
+                          {solved
+                            ? 'The problem is marked solved.'
+                            : `+${bonusXp} XP added and the problem is marked solved.`}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="pill border-2 border-sky-200 bg-sky-50 text-sky-600">
@@ -281,6 +413,9 @@ export default function NeetCodeProblemCard({
                 </span>
                 <span className="pill border-2 border-mint-200 bg-mint-50 text-mint-700">
                   💾 Space {problem.space}
+                </span>
+                <span className="pill border-2 border-grape-100 bg-white text-ink-soft">
+                  {tests.length} test case{tests.length === 1 ? '' : 's'}
                 </span>
               </div>
             </div>
