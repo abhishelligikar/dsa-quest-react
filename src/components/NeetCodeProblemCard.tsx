@@ -1,7 +1,7 @@
+import { useState } from 'react'
 import type { Difficulty } from '../types'
 import type { NeetCodeProblem } from '../data/neetcode'
-import { neetcodeXpFor } from '../lib/progress'
-import { useProgress } from '../lib/progress'
+import { neetcodeXpFor, useProgress } from '../lib/progress'
 import { celebrate } from '../lib/confetti'
 
 const DIFFICULTY_STYLES: Record<Difficulty, string> = {
@@ -24,10 +24,45 @@ export default function NeetCodeProblemCard({
   onToggleSolved,
 }: NeetCodeProblemCardProps) {
   const { streakXpMultiplier } = useProgress()
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [hintLevel, setHintLevel] = useState(0)
 
   const xp = neetcodeXpFor(problem.difficulty)
   const multiplier = streakXpMultiplier()
   const bonusXp = Math.round(xp * multiplier)
+  const hints = problem.hints ?? []
+  const hintXpCost = 2
+
+  const url = `https://takeuforward.org/practice/dsa/${problem.slug}`
+
+  const copy = async () => {
+    let ok = false
+    try {
+      await navigator.clipboard.writeText(problem.code ?? '')
+      ok = true
+    } catch {
+      const area = document.createElement('textarea')
+      area.value = problem.code ?? ''
+      area.style.position = 'fixed'
+      area.style.opacity = '0'
+      document.body.appendChild(area)
+      area.select()
+      try {
+        ok = document.execCommand('copy')
+      } catch {
+        ok = false
+      }
+      document.body.removeChild(area)
+    }
+    setCopied('code')
+    if (ok) window.setTimeout(() => setCopied(null), 1600)
+  }
+
+  const revealHint = () => {
+    if (hintLevel >= hints.length) return
+    setHintLevel((prev) => prev + 1)
+  }
 
   return (
     <article className={`card overflow-hidden ${solved ? 'border-mint-200' : ''}`}>
@@ -68,34 +103,164 @@ export default function NeetCodeProblemCard({
           </div>
         </div>
 
-        <div className="mt-3 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`https://takeuforward.org/practice/dsa/${problem.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost btn-sm"
-            >
-              takeUforward ↗
-            </a>
-            <a
-              href={`https://leetcode.com/problems/${problem.slug}/`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost btn-sm"
-            >
-              LeetCode ↗
-            </a>
-            <a
-              href={problem.link}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost btn-sm"
-            >
-              NeetCode ↗
-            </a>
-          </div>
+        <div className="flex items-center justify-between mt-3">
+          <span className="w-12 h-12 shrink-0" aria-hidden />
         </div>
+
+        <p className="mt-3 text-sm font-semibold leading-relaxed text-ink/85">
+          {problem.summary}
+        </p>
+
+        {problem.pitfall && (
+          <div className="mt-2 rounded-xl border-2 border-coral-200 bg-coral-50 p-3">
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-coral-700">
+              ⚠️ Watch out
+            </p>
+            <p className="text-sm font-semibold leading-relaxed text-ink/85">
+              {problem.pitfall}
+            </p>
+          </div>
+        )}
+
+        <div className="mt-3 space-y-1.5 rounded-xl border-2 border-grape-100 bg-cream/50 p-3">
+          {(problem.examples ?? []).map((example, index) => (
+            <div
+              key={index}
+              className="grid gap-x-2 gap-y-0.5 font-mono text-[11px] leading-relaxed text-ink/80 sm:grid-cols-[auto_1fr]"
+            >
+              <span className="font-black text-grape-600">Input</span>
+              <span className="break-all">{example.input}</span>
+              <span className="font-black text-mint-700">Output</span>
+              <span className="break-all">{example.output}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <a href={url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+            takeUforward ↗
+          </a>
+          <a
+            href={`https://leetcode.com/problems/${problem.slug}/`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-ghost btn-sm"
+          >
+            LeetCode ↗
+          </a>
+          <a
+            href={problem.link}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-ghost btn-sm"
+          >
+            NeetCode ↗
+          </a>
+          <button
+            type="button"
+            className={`btn btn-sm ${open ? 'btn-ghost' : 'btn-primary'}`}
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+          >
+            {open ? '🙈 Hide solution' : '💡 Solution & tests'}
+          </button>
+          <button
+            type="button"
+            disabled={hintLevel >= hints.length}
+            onClick={revealHint}
+            className={`btn btn-sm btn-ghost ${hintLevel >= hints.length ? 'opacity-50 cursor-not-allowed' : ''}`}
+          >
+            💡 Hint {hintLevel + 1}/{hints.length} (-{hintXpCost} XP)
+          </button>
+          <span className="ml-auto text-[11px] font-bold text-ink-soft">
+            {problem.time} time · {problem.space} space
+          </span>
+        </div>
+
+        {hintLevel > 0 && (
+          <div className="mt-3 rounded-xl border-2 border-sky-200 bg-sky-50 p-3">
+            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-sky-700">
+              💡 Hint {hintLevel}
+            </p>
+            <p className="text-sm font-semibold leading-relaxed text-ink/85">
+              {hints[hintLevel - 1]}
+            </p>
+          </div>
+        )}
+
+        {open && (
+          <div className="animate-fade-up border-t-2 border-grape-100 bg-grape-50/30 p-4 sm:p-5">
+            <h4 className="flex items-center gap-2 font-display text-base font-semibold">
+              <span aria-hidden>🧠</span> How it works
+            </h4>
+            <p className="mt-2 text-sm font-semibold leading-relaxed text-ink/85">
+              {problem.approach}
+            </p>
+
+            {problem.takeaway && (
+              <div className="mt-4 rounded-xl border-2 border-sun-200 bg-sun-50 p-3">
+                <p className="mt-3 rounded-xl border-2 border-sun-200 bg-sun-50 px-3 py-2 text-sm font-semibold leading-relaxed text-ink/85">
+                  <span className="font-black text-sun-600">Takeaway: </span>
+                  {problem.takeaway}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 overflow-hidden rounded-2xl border-2 border-[#3a2b5c] bg-[#241b3a]">
+              <div className="flex border-b border-white/10 px-4 py-2">
+                <button
+                  type="button"
+                  aria-pressed={true}
+                  className="shrink-0 px-3 py-1.5 text-xs font-bold border-mint-200 bg-mint-50 text-mint-700"
+                >
+                  JavaScript
+                </button>
+              </div>
+
+              <div className="px-4 py-3">
+                <textarea
+                  value={problem.code ?? '// No solution provided'}
+                  readOnly
+                  spellCheck={false}
+                  aria-label={`Solution for ${problem.title}`}
+                  className="block min-h-56 w-full resize-y bg-transparent px-0 font-mono text-[12px] leading-relaxed outline-none sm:text-[13px] text-[#ede7ff] caret-sun-300"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 border-t border-white/10 px-4 py-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">
+                  JavaScript
+                </span>
+                <span className="ml-auto text-[10px] font-bold text-white/50">
+                  Reference solution
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copy()}
+                  disabled={!problem.code}
+                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold transition ${copied === 'code' ? 'bg-mint-400 text-white' : 'bg-white/10 text-white/60 border border-white/10 hover:bg-white/20'}`}
+                >
+                  {copied === 'code' ? '✓ Copied' : 'Copy'}
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-ink-soft">
+                  Test runner coming soon — practise on LeetCode or takeUforward
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="pill border-2 border-sky-200 bg-sky-50 text-sky-600">
+                  ⏱ Time {problem.time}
+                </span>
+                <span className="pill border-2 border-mint-200 bg-mint-50 text-mint-700">
+                  💾 Space {problem.space}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </article>
   )
