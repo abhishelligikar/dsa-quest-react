@@ -66,11 +66,7 @@ export default function NeetCodeProblemCard({
   const currentSolution = solutions.find((s) => s.language === language)
   const runnable = language === 'javascript'
 
-  const tests = (problem.examples ?? []).map((ex, i) => ({
-    label: `Example ${i + 1}`,
-    run: `return ${ex.input}`,
-    expected: ex.output,
-  }))
+  const tests = problem.tests ?? []
 
   const allPassed =
     !!result?.ok && result.results.length > 0 && result.results.every((test) => test.pass)
