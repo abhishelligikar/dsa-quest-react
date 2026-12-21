@@ -1,27 +1,18 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/dsa-quest-react/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="DSA by AK — learn data structures and algorithms the fun way, with playful lessons, animated labs and quizzes."
-    />
-    <meta name="theme-color" content="#7c3aed" />
-    <title>DSA by AK · Learn Data Structures the fun way</title>
-    <script type="module" crossorigin src="/dsa-quest-react/assets/index-CnRP6SWw.js"></script>
-    <link rel="stylesheet" crossorigin href="/dsa-quest-react/assets/index-BSdGOBgm.css">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script>
-      // SPA fallback: GitHub Pages serves 404.html for unknown routes.
-      // Preserve the original path so the React router can handle it.
-      const path = window.location.pathname;
-      if (path !== '/dsa-quest-react/') {
-        window.history.replaceState({}, document.title, path);
-      }
+    <title>DSA by AK</title>
+    <script type="module">
+      // SPA fallback for GitHub Pages: preserve the original path and redirect to root
+      // so React Router can render the correct page.
+      const originalPath = window.location.pathname;
+      try {
+        sessionStorage.setItem('spa-redirect-path', originalPath);
+      } catch {}
+      window.location.replace('/dsa-quest-react/');
     </script>
-  </body>
+  </head>
+  <body></body>
 </html>
