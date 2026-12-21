@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Difficulty } from '../types'
-import type { NeetCodeProblem } from '../data/neetcode'
+import type { NeetCodeProblem, NeetCodeLanguage } from '../data/neetcode'
 import { neetcodeXpFor, useProgress } from '../lib/progress'
 import { celebrate } from '../lib/confetti'
 
@@ -9,6 +9,15 @@ const DIFFICULTY_STYLES: Record<Difficulty, string> = {
   Medium: 'border-sun-200 bg-sun-50 text-sun-600',
   Hard: 'border-coral-200 bg-coral-50 text-coral-700',
 }
+
+const LANGUAGE_STYLES: Record<NeetCodeLanguage, { label: string; color: string }> = {
+  javascript: { label: 'JavaScript', color: 'border-mint-200 bg-mint-50 text-mint-700' },
+  typescript: { label: 'TypeScript', color: 'border-sky-200 bg-sky-50 text-sky-600' },
+  csharp: { label: 'C#', color: 'border-coral-200 bg-coral-50 text-coral-600' },
+  python: { label: 'Python', color: 'border-sun-200 bg-sun-50 text-sun-600' },
+}
+
+const LANGUAGE_ORDER: NeetCodeLanguage[] = ['javascript', 'typescript', 'csharp', 'python']
 
 interface NeetCodeProblemCardProps {
   problem: NeetCodeProblem
@@ -27,6 +36,7 @@ export default function NeetCodeProblemCard({
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const [hintLevel, setHintLevel] = useState(0)
+  const [language, setLanguage] = useState<NeetCodeLanguage>('javascript')
 
   const xp = neetcodeXpFor(problem.difficulty)
   const multiplier = streakXpMultiplier()
@@ -36,14 +46,18 @@ export default function NeetCodeProblemCard({
 
   const url = `https://takeuforward.org/practice/dsa/${problem.slug}`
 
+  const solutions = problem.solutions ?? []
+  const currentSolution = solutions.find((s) => s.language === language)
+  const runnable = language === 'javascript'
+
   const copy = async () => {
     let ok = false
     try {
-      await navigator.clipboard.writeText(problem.code ?? '')
+      await navigator.clipboard.writeText(currentSolution?.code ?? problem.code ?? '')
       ok = true
     } catch {
       const area = document.createElement('textarea')
-      area.value = problem.code ?? ''
+      area.value = currentSolution?.code ?? problem.code ?? ''
       area.style.position = 'fixed'
       area.style.opacity = '0'
       document.body.appendChild(area)
@@ -55,7 +69,7 @@ export default function NeetCodeProblemCard({
       }
       document.body.removeChild(area)
     }
-    setCopied('code')
+    setCopied(language)
     if (ok) window.setTimeout(() => setCopied(null), 1600)
   }
 
@@ -207,40 +221,51 @@ export default function NeetCodeProblemCard({
             )}
 
             <div className="mt-4 overflow-hidden rounded-2xl border-2 border-[#3a2b5c] bg-[#241b3a]">
-              <div className="flex border-b border-white/10 px-4 py-2">
-                <button
-                  type="button"
-                  aria-pressed={true}
-                  className="shrink-0 px-3 py-1.5 text-xs font-bold border-mint-200 bg-mint-50 text-mint-700"
-                >
-                  JavaScript
-                </button>
+              {/* Language tabs */}
+              <div className="flex border-b border-white/10 px-4 py-2 overflow-x-auto scrollbar-hide">
+                {LANGUAGE_ORDER.map((lang) => {
+                  const style = LANGUAGE_STYLES[lang]
+                  const hasSolution = solutions.some((s) => s.language === lang) || lang === 'javascript'
+                  if (!hasSolution) return null
+                  const active = language === lang
+                  return (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setLanguage(lang)}
+                      aria-pressed={active}
+                      className={`shrink-0 px-3 py-1.5 text-xs font-bold rounded-t-lg transition-all ${active ? style.color : 'border-transparent bg-white/5 text-white/50 hover:border-white/20 hover:text-white hover:bg-white/10'}`}
+                    >
+                      {style.label}
+                    </button>
+                  )
+                })}
               </div>
 
               <div className="px-4 py-3">
                 <textarea
-                  value={problem.code ?? '// No solution provided'}
+                  value={currentSolution?.code ?? problem.code ?? '// No solution provided'}
                   readOnly
                   spellCheck={false}
-                  aria-label={`Solution for ${problem.title}`}
-                  className="block min-h-56 w-full resize-y bg-transparent px-0 font-mono text-[12px] leading-relaxed outline-none sm:text-[13px] text-[#ede7ff] caret-sun-300"
+                  aria-label={`Solution for ${problem.title} in ${LANGUAGE_STYLES[language].label}`}
+                  className={`block min-h-56 w-full resize-y bg-transparent px-0 font-mono text-[12px] leading-relaxed outline-none sm:text-[13px] ${runnable ? 'text-[#ede7ff] caret-sun-300' : 'text-white/70 select-text'}`}
                 />
               </div>
 
               <div className="flex items-center gap-2 border-t border-white/10 px-4 py-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">
-                  JavaScript
+                <span className={`text-[10px] font-bold uppercase tracking-wider text-white/40`}>
+                  {LANGUAGE_STYLES[language].label}
                 </span>
-                <span className="ml-auto text-[10px] font-bold text-white/50">
-                  Reference solution
+                <span className={`ml-auto text-[10px] font-bold ${runnable ? 'text-mint-400' : 'text-white/50'}`}>
+                  {runnable ? 'Runnable · tests run here' : 'Reference only'}
                 </span>
                 <button
                   type="button"
                   onClick={() => void copy()}
-                  disabled={!problem.code}
-                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold transition ${copied === 'code' ? 'bg-mint-400 text-white' : 'bg-white/10 text-white/60 border border-white/10 hover:bg-white/20'}`}
+                  disabled={!currentSolution?.code}
+                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold transition ${copied === language ? 'bg-mint-400 text-white' : 'bg-white/10 text-white/60 border border-white/10 hover:bg-white/20'}`}
                 >
-                  {copied === 'code' ? '✓ Copied' : 'Copy'}
+                  {copied === language ? '✓ Copied' : 'Copy'}
                 </button>
               </div>
 
