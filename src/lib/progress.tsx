@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import { striverProblems } from '../data/striver'
-import type { StriverDifficulty } from '../types'
+import type { Difficulty, StriverDifficulty } from '../types'
 import { createExcelState } from './excelState'
 
 const STORAGE_KEY = 'dsa-quest-progress-v1'
@@ -24,6 +24,16 @@ export const XP_PER_STRIVER: Record<StriverDifficulty, number> = {
   Basic: 10,
   Core: 20,
   Pro: 30,
+}
+
+export const XP_PER_NEETCODE: Record<Difficulty, number> = {
+  Easy: 10,
+  Medium: 20,
+  Hard: 30,
+}
+
+export function neetcodeXpFor(difficulty: Difficulty): number {
+  return XP_PER_NEETCODE[difficulty]
 }
 
 export const XP_MULTIPLIER_STREAK_3 = 1.5
@@ -57,6 +67,7 @@ export interface ProgressData {
   lastActive: string
   striverSolved: number[]
   striverRewarded: number[]
+  neetcodeSolved: number[]
   reviews: Record<string, ReviewCardState>
   dailyByte: DailyByteState
   wrongAttempts: Record<string, number>
@@ -151,6 +162,7 @@ function defaults(): ProgressData {
     lastActive: '',
     striverSolved: [],
     striverRewarded: [],
+    neetcodeSolved: [],
     reviews: {},
     dailyByte: emptyDailyByte(),
     wrongAttempts: {},
@@ -262,6 +274,7 @@ function loadProgress(): ProgressData {
       ...parsed,
       striverSolved: uniqueNumbers(parsed.striverSolved),
       striverRewarded: uniqueNumbers(parsed.striverRewarded),
+      neetcodeSolved: uniqueNumbers(parsed.neetcodeSolved),
       bugHunterSolved: uniqueNumbers(parsed.bugHunterSolved),
       explainBackSolved: uniqueNumbers(parsed.explainBackSolved),
       conceptUnderstanding: normalizeConceptUnderstanding(parsed.conceptUnderstanding),
@@ -294,6 +307,7 @@ interface ProgressContextValue {
   completeChallenge: (lessonId: string) => void
   recordQuiz: (lessonId: string, percent: number) => void
   toggleStriverSolved: (problemId: number, difficulty: StriverDifficulty) => void
+  toggleNeetcodeSolved: (problemId: number, difficulty: Difficulty) => void
   recordReview: (key: string, correct: boolean) => void
   completeDailyByte: (score: number) => void
   resetProgress: () => void
@@ -386,6 +400,27 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           striverRewarded: firstReward
             ? [...prev.striverRewarded, problemId]
             : prev.striverRewarded,
+        })
+      })
+    },
+    [],
+  )
+
+  const toggleNeetcodeSolved = useCallback(
+    (problemId: number, difficulty: Difficulty) => {
+      setData((prev) => {
+        if (prev.neetcodeSolved.includes(problemId)) {
+          return {
+            ...prev,
+            neetcodeSolved: prev.neetcodeSolved.filter((id) => id !== problemId),
+          }
+        }
+
+        const firstReward = !prev.neetcodeSolved.includes(problemId)
+        return bumpStreak({
+          ...prev,
+          xp: firstReward ? prev.xp + neetcodeXpFor(difficulty) : prev.xp,
+          neetcodeSolved: [...prev.neetcodeSolved, problemId],
         })
       })
     },
@@ -529,6 +564,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       completeChallenge,
       recordQuiz,
       toggleStriverSolved,
+      toggleNeetcodeSolved,
       recordReview,
       completeDailyByte,
       recordWrongAttempt,
@@ -551,6 +587,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       completeChallenge,
       recordQuiz,
       toggleStriverSolved,
+      toggleNeetcodeSolved,
       recordReview,
       completeDailyByte,
       recordWrongAttempt,
