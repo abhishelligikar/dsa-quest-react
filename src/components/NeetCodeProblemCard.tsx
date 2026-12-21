@@ -5,6 +5,7 @@ import { neetcodeXpFor, useProgress } from '../lib/progress'
 import { runStriverTests } from '../lib/runCode'
 import { celebrate } from '../lib/confetti'
 import type { RunResult } from '../lib/runCode'
+import ExplainBackCard from './ExplainBackCard'
 
 const DIFFICULTY_STYLES: Record<Difficulty, string> = {
   Easy: 'border-mint-200 bg-mint-50 text-mint-700',
@@ -45,7 +46,8 @@ export default function NeetCodeProblemCard({
   solved,
   onToggleSolved,
 }: NeetCodeProblemCardProps) {
-  const { streakXpMultiplier } = useProgress()
+  const { data, streakXpMultiplier, solveExplainBack: solveEB, rateConceptUnderstanding: rateConcept } =
+    useProgress()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const [hintLevel, setHintLevel] = useState(0)
@@ -53,6 +55,9 @@ export default function NeetCodeProblemCard({
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<RunResult | null>(null)
   const [userCode, setUserCode] = useState<string>('')
+  const [conceptRating, setConceptRating] = useState<number>(() =>
+    data.conceptUnderstanding[problem.id] ?? 0
+  )
 
   const xp = neetcodeXpFor(problem.difficulty)
   const multiplier = streakXpMultiplier()
@@ -72,7 +77,6 @@ export default function NeetCodeProblemCard({
     !!result?.ok && result.results.length > 0 && result.results.every((test) => test.pass)
   const passedCount = result?.results.filter((test) => test.pass).length ?? 0
 
-  // Initialize user code with the JavaScript solution
   useEffect(() => {
     if (language === 'javascript' && !userCode) {
       setUserCode(currentSolution?.code ?? problem.code ?? '// No solution provided')
@@ -123,6 +127,10 @@ export default function NeetCodeProblemCard({
   const revealHint = () => {
     if (hintLevel >= hints.length) return
     setHintLevel((prev) => prev + 1)
+  }
+
+  const handleExplainBackSolve = () => {
+    solveEB(problem.id, bonusXp)
   }
 
   return (
@@ -240,7 +248,7 @@ export default function NeetCodeProblemCard({
 
         {hintLevel > 0 && (
           <div className="mt-3 rounded-xl border-2 border-sky-200 bg-sky-50 p-3">
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-sky-700">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-sky-700">
               💡 Hint {hintLevel}
             </p>
             <p className="text-sm font-semibold leading-relaxed text-ink/85">
@@ -257,6 +265,17 @@ export default function NeetCodeProblemCard({
             <p className="mt-2 text-sm font-semibold leading-relaxed text-ink/85">
               {problem.approach}
             </p>
+
+            {problem.explanation && (
+              <div className="mt-4 rounded-xl border-2 border-sun-200 bg-sun-50 p-3">
+                <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-sun-700">
+                  📖 Detailed explanation
+                </p>
+                <p className="text-sm font-semibold leading-relaxed text-ink/85">
+                  {problem.explanation}
+                </p>
+              </div>
+            )}
 
             {problem.takeaway && (
               <div className="mt-4 rounded-xl border-2 border-sun-200 bg-sun-50 p-3">
@@ -414,6 +433,46 @@ export default function NeetCodeProblemCard({
                   {tests.length} test case{tests.length === 1 ? '' : 's'}
                 </span>
               </div>
+            </div>
+          </div>
+        )}
+
+        {solved && (
+          <ExplainBackCard
+            problem={{
+              id: problem.id,
+              title: problem.title,
+              difficulty: problem.difficulty,
+              approach: problem.approach || '',
+            }}
+            solved={solved}
+            soundEnabled={data.soundEnabled}
+            onSolve={handleExplainBackSolve}
+          />
+        )}
+
+        {solved && (
+          <div className="mt-4 rounded-xl border-2 border-sky-200 bg-sky-50 p-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-sky-700">
+              📊 Rate your understanding
+            </p>
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => {
+                    setConceptRating(star)
+                    rateConcept(problem.id, star)
+                  }}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center font-bold transition-all ${conceptRating >= star ? 'bg-sky-400 text-white' : 'bg-white text-sky-400 border border-sky-300 hover:bg-sky-200'}`}
+                >
+                  {star}
+                </button>
+              ))}
+              <span className="ml-2 text-xs font-bold text-ink-soft">
+                {conceptRating > 0 ? `Rated ${conceptRating}/5` : 'Tap to rate'}
+              </span>
             </div>
           </div>
         )}
