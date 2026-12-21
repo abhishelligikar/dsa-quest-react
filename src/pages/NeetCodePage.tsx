@@ -6,20 +6,38 @@ import type { Difficulty } from '../types'
 
 const FILTERS: Array<'all' | Difficulty> = ['all', 'Easy', 'Medium', 'Hard']
 
+const CATEGORY_EMOJIS: Record<string, string> = {
+  'Arrays & Hashing': '📦',
+  'Two Pointers': '👉👈',
+  'Sliding Window': '🪟',
+  Stack: '🥞',
+  'Binary Search': '🔍',
+  'Linked List': '🔗',
+  Trees: '🌳',
+  'Heap / Priority Queue': '📊',
+  Backtracking: '🔙',
+  Tries: '🌲',
+  Graphs: '🕸️',
+  'Advanced Graphs': '🕸️‍🔥',
+  '1-D Dynamic Programming': '📈',
+  '2-D Dynamic Programming': '📊',
+  Greedy: '🍀',
+  Intervals: '⏰',
+  'Math & Geometry': '📐',
+  'Bit Manipulation': '1️⃣0️⃣',
+}
+
 export default function NeetCodePage() {
   const { data, toggleNeetcodeSolved } = useProgress()
   const problems = NEETCODE_250
 
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [difficulty, setDifficulty] = useState<'all' | Difficulty>('all')
 
   const solved = useMemo(() => new Set(data.neetcodeSolved), [data.neetcodeSolved])
 
   const totalCount = problems.length
-  const easyCount = problems.filter((p) => p.difficulty === 'Easy').length
-  const mediumCount = problems.filter((p) => p.difficulty === 'Medium').length
-  const hardCount = problems.filter((p) => p.difficulty === 'Hard').length
-
   const solvedTotal = solved.size
   const totalPercent = Math.round((solvedTotal / totalCount) * 100)
 
@@ -30,7 +48,7 @@ export default function NeetCodePage() {
 
   const categories = [...new Set(problems.map((p) => p.category))]
 
-  // Build category data with problem lists and progress
+  // Build category data with progress
   const categoryData = useMemo(
     () =>
       categories.map((cat) => {
@@ -38,35 +56,36 @@ export default function NeetCodePage() {
         const done = catProblems.filter((p) => solved.has(p.id)).length
         return {
           name: cat,
-          problems: catProblems,
           total: catProblems.length,
           done,
           percent: catProblems.length === 0 ? 0 : Math.round((done / catProblems.length) * 100),
+          emoji: CATEGORY_EMOJIS[cat] ?? '📂',
         }
       }),
     [problems, solved],
   )
 
-  const filteredCategories = useMemo(() => {
+  // Get the selected category's problems
+  const selected = selectedCategory
+    ? categoryData.find((c) => c.name === selectedCategory) ?? null
+    : null
+
+  const catProblems = selected
+    ? problems.filter((p) => p.category === selected!.name)
+    : []
+
+  const catSolved = catProblems.filter((p) => solved.has(p.id)).length
+
+  const filteredProblems = useMemo(() => {
     const needle = query.trim().toLowerCase()
 
-    return categoryData
-      .map((cat) => ({
-        ...cat,
-        problems: cat.problems.filter((problem) => {
-          if (difficulty !== 'all' && problem.difficulty !== difficulty) return false
-          if (!needle) return true
-          const haystack = `${problem.title} ${problem.summary} ${cat.name}`.toLowerCase()
-          return haystack.includes(needle)
-        }),
-      }))
-      .filter((cat) => cat.problems.length > 0)
-  }, [categoryData, query, difficulty])
-
-  const visibleCount = filteredCategories.reduce(
-    (total, cat) => total + cat.problems.length,
-    0,
-  )
+    return catProblems.filter((problem) => {
+      if (difficulty !== 'all' && problem.difficulty !== difficulty) return false
+      if (!needle) return true
+      const haystack = `${problem.title} ${problem.summary}`.toLowerCase()
+      return haystack.includes(needle)
+    })
+  }, [catProblems, query, difficulty])
 
   return (
     <div className="pb-6">
@@ -88,8 +107,8 @@ export default function NeetCodePage() {
               </span>
             </h1>
             <p className="mt-3 max-w-2xl font-semibold leading-relaxed text-ink/80">
-              All {totalCount} NeetCode problems organised by category. Mark problems as solved,
-              track your XP, and practise on LeetCode, NeetCode, or takeUforward.
+              All {totalCount} NeetCode problems organised by category. Tap a category to see its
+              problems, mark them solved, and track your XP.
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -104,15 +123,6 @@ export default function NeetCodePage() {
               </span>
               <span className="pill border-2 border-sun-200 bg-sun-50 text-sun-600">
                 ⚡ {sheetXp} XP earned
-              </span>
-              <span className="pill border-2 border-mint-200 bg-mint-50 text-mint-700">
-                ✅ {easyCount} Easy
-              </span>
-              <span className="pill border-2 border-sun-200 bg-sun-50 text-sun-600">
-                📊 {mediumCount} Medium
-              </span>
-              <span className="pill border-2 border-coral-200 bg-coral-50 text-coral-700">
-                🔥 {hardCount} Hard
               </span>
             </div>
 
@@ -141,21 +151,33 @@ export default function NeetCodePage() {
             <h2 className="text-2xl">Practise by topic</h2>
           </div>
           <span className="text-xs font-bold text-ink-soft">
-            Tap a category to see its problems
+            Tap a category to open its problems
           </span>
         </div>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {categoryData.map((cat) => {
+            const active = selectedCategory === cat.name
+
             return (
               <button
                 key={cat.name}
                 type="button"
-                className={`card card-hover flex flex-col gap-2 p-3 text-left transition-all border-grape-100 hover:border-sun-300 hover:shadow-sm`}
+                onClick={() => {
+                  setSelectedCategory(selectedCategory === cat.name ? null : cat.name)
+                  setQuery('')
+                  setDifficulty('all')
+                }}
+                aria-pressed={active}
+                className={`card card-hover flex flex-col gap-2 p-3 text-left transition-all ${
+                  active
+                    ? 'border-sun-400 bg-sun-50/70 shadow-sm'
+                    : 'border-grape-100 hover:border-sun-300 hover:shadow-sm'
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <span className="text-xl" aria-hidden>
-                    {cat.percent === 100 && cat.total > 0 ? '✅' : '📂'}
+                    {cat.emoji}
                   </span>
                   <span className="min-w-0 flex-1 font-display text-sm font-semibold leading-tight">
                     {cat.name}
@@ -182,116 +204,104 @@ export default function NeetCodePage() {
         </div>
       </section>
 
-      <section className="mt-9">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-3xl" aria-hidden>
-              🧩
+      {selected && (
+        <section className="mt-9">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-3xl" aria-hidden>
+                {selected.emoji}
+              </span>
+              <h2 className="text-2xl">{selected.name}</h2>
+            </div>
+            <span
+              className={`pill border-2 ${
+                catSolved === catProblems.length && catProblems.length > 0
+                  ? 'border-mint-200 bg-mint-50 text-mint-700'
+                  : 'border-grape-100 bg-white text-ink-soft'
+              }`}
+            >
+              {catSolved} / {catProblems.length} solved
             </span>
-            <h2 className="text-2xl">All Problems</h2>
-          </div>
-          <span
-            className={`pill border-2 ${
-              solvedTotal === totalCount
-                ? 'border-mint-200 bg-mint-50 text-mint-700'
-                : 'border-grape-100 bg-white text-ink-soft'
-            }`}
-          >
-            {solvedTotal} / {totalCount} solved
-          </span>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label className="sr-only" htmlFor="neetcode-search">Search problems</label>
-          <input
-            id="neetcode-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search problems or category…"
-            className="w-full rounded-xl border-2 border-grape-100 bg-white px-3 py-2 text-sm font-semibold text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-sun-300 sm:max-w-xs"
-          />
-
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by difficulty">
-            {FILTERS.map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                onClick={() => setDifficulty(filter)}
-                aria-pressed={difficulty === filter}
-                className={`pill border-2 px-2.5 py-1 transition ${
-                  difficulty === filter
-                    ? 'border-sun-400 bg-sun-100 text-sun-700'
-                    : 'border-grape-100 bg-white text-ink-soft hover:border-grape-200'
-                }`}
-              >
-                {filter === 'all' ? 'All levels' : filter}
-              </button>
-            ))}
           </div>
 
-          <span className="text-xs font-bold text-ink-soft sm:ml-auto">
-            Showing {visibleCount} of {totalCount}
-          </span>
-        </div>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label className="sr-only" htmlFor="neetcode-search">
+              Search {selected.name}
+            </label>
+            <input
+              id="neetcode-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${selected.name}…`}
+              className="w-full rounded-xl border-2 border-grape-100 bg-white px-3 py-2 text-sm font-semibold text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-sun-300 sm:max-w-xs"
+            />
 
-        {filteredCategories.length === 0 ? (
-          <div className="card mt-4 border-dashed border-grape-200 bg-white/60 p-8 text-center">
-            <p className="text-3xl" aria-hidden>
-              🔍
-            </p>
-            <p className="mt-2 font-display text-lg font-semibold">
-              No problems match that filter
-            </p>
-            <p className="mt-1 text-sm font-semibold text-ink-soft">
-              Try a shorter search or switch the difficulty back to “All levels”.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-5 space-y-7">
-            {filteredCategories.map((cat) => (
-              <div key={cat.name}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-display text-lg font-semibold">{cat.name}</h3>
-                  <span className="pill bg-grape-50 px-2 py-0.5 text-[10px] text-grape-700">
-                    {cat.problems.length}{' '}
-                    {cat.problems.length === 1 ? 'problem' : 'problems'}
-                  </span>
-                  <span className="h-0.5 min-w-8 flex-1 rounded-full bg-grape-100" />
-                </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by difficulty">
+              {FILTERS.map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setDifficulty(filter)}
+                  aria-pressed={difficulty === filter}
+                  className={`pill border-2 px-2.5 py-1 transition ${
+                    difficulty === filter
+                      ? 'border-sun-400 bg-sun-100 text-sun-700'
+                      : 'border-grape-100 bg-white text-ink-soft hover:border-grape-200'
+                  }`}
+                >
+                  {filter === 'all' ? 'All levels' : filter}
+                </button>
+              ))}
+            </div>
 
-                <div className="mt-3 space-y-3">
-                  {cat.problems.map((problem) => (
-                    <NeetCodeProblemCard
-                      key={problem.id}
-                      problem={problem}
-                      category={cat.name}
-                      solved={solved.has(problem.id)}
-                      onToggleSolved={() =>
-                        toggleNeetcodeSolved(problem.id, problem.difficulty)
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
+            <span className="text-xs font-bold text-ink-soft sm:ml-auto">
+              Showing {filteredProblems.length} of {catProblems.length}
+            </span>
           </div>
-        )}
-      </section>
 
-      <section className="mt-10">
-        <div className="card flex flex-col gap-3 border-sun-100 bg-sun-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-display text-base font-semibold">Ready to go deeper?</p>
-            <p className="text-sm font-semibold text-ink-soft">
-              Pair each problem with the matching lesson for an animated refresher.
-            </p>
+          {filteredProblems.length === 0 ? (
+            <div className="card mt-4 border-dashed border-grape-200 bg-white/60 p-8 text-center">
+              <p className="text-3xl" aria-hidden>
+                🔍
+              </p>
+              <p className="mt-2 font-display text-lg font-semibold">
+                No problems match that filter
+              </p>
+              <p className="mt-1 text-sm font-semibold text-ink-soft">
+                Try a shorter search or switch the difficulty back to “All levels”.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {filteredProblems.map((problem) => (
+                <NeetCodeProblemCard
+                  key={problem.id}
+                  problem={problem}
+                  category={selected.name}
+                  solved={solved.has(problem.id)}
+                  onToggleSolved={() =>
+                    toggleNeetcodeSolved(problem.id, problem.difficulty)
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!selected && (
+        <section className="mt-10">
+          <div className="card flex flex-col gap-3 border-sun-100 bg-sun-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-display text-base font-semibold">Pick a category to get started</p>
+              <p className="text-sm font-semibold text-ink-soft">
+                Select any topic card above to see its problems and track your progress.
+              </p>
+            </div>
           </div>
-          <a href="/#quest-map" className="btn btn-ghost btn-sm self-start sm:self-auto">
-            🗺 Back to the quest map
-          </a>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   )
 }
