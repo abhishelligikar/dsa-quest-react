@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ProgressProvider } from './lib/progress'
 import Home from './pages/Home'
+import LandingPage from './pages/LandingPage'
 import LessonPage from './pages/LessonPage'
 import NotFound from './pages/NotFound'
 import StriverPage from './pages/StriverPage'
@@ -21,10 +22,15 @@ import CodeExecutionTracePage from './pages/CodeExecutionTracePage'
 export default function App() {
   return (
     <ProgressProvider>
-      <BrowserRouter>
+      <BrowserRouter basename="/dsa-quest-react/">
         <Routes>
+          {/* Public landing page — no sidebar layout */}
+          <Route path="/" element={<LandingPage />} />
+
+          {/* App dashboard — wrapped in Layout */}
           <Route element={<Layout />}>
             <Route index element={<Home />} />
+            <Route path="dashboard" element={<Home />} />
             <Route path="lesson/:lessonId" element={<LessonPage />} />
             <Route path="striver" element={<StriverPage />} />
             <Route path="daily-byte" element={<DailyBytePage />} />

@@ -46,7 +46,7 @@ export default function Layout() {
           <div className="p-3 border-b border-grape-100 flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2" aria-label="DSA by AK home">
               <img
-                src="/favicon.svg"
+                src="favicon.svg"
                 alt=""
                 className="h-8 w-8 drop-shadow-[0_2px_0_rgba(76,29,149,0.35)]"
               />
@@ -103,7 +103,7 @@ export default function Layout() {
 
           <Link to="/" className="flex items-center gap-2.5" aria-label="DSA by AK home">
             <img
-              src="/favicon.svg"
+              src="favicon.svg"
               alt=""
               className="h-11 w-11 drop-shadow-[0_3px_0_rgba(76,29,149,0.35)]"
             />
